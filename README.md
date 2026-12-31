@@ -1,32 +1,24 @@
 # GitEasy
 
-**GitEasy** is a fast, native, cross-platform desktop app written in **Rust** (`eframe`/`egui`) for safely downloading, scanning, quarantining, and installing repositories, mods, and packages on **macOS (Apple Silicon & Intel)**, **Windows**, and **Linux**.
+Life has never been easier with GitEasy!
 
-## Features
+We recommend running **Windows 10/11 Pro** for best results, however it will also run on **Windows 11 Home**. GitEasy installs GitHub/Itch.io projects for you — it does this by reading the `README.md` and following the instructions. However, before doing this, it will cautiously read over the code — if it finds anything malicious, it will warn you.
 
-- **Multi-Platform Downloader:** Paste links from **GitHub**, **GitLab**, **Codeberg**, **Bitbucket**, **itch.io**, **Modrinth**, **Thunderstore**, **PyPI**, **npm**, **SourceForge**, or any direct `.zip` / `.tar.gz` / `.jar` / `.whl` / `.exe` URL.
-- **Deep Content & Binary Security Scanner:** Reads actual file magic bytes, internal PE/Mach-O/ELF strings & APIs, Shannon entropy, and multi-line code behavior—catching masqueraded executables (`readme.txt` hiding an `.exe`), malicious `safeinstaller.exe` payloads, obfuscated scripts, and macOS/Windows stealers without false-flagging clean frameworks like BepInEx.
-- **Quarantine Vault:** Prompts to isolate dangerous projects into non-executable `.quarantine` archives (with protected system folder guards for `Downloads`/`Desktop`/`Documents`/Home).
-- **Reads How to Make It Work & Guided Installer:** Parses `README.md` and project manifests, checks installed prerequisites, and runs reviewed install steps with live console output.
-- **Custom Live `.mp4` Wallpapers & Glassmorphic UI:** Drag & drop any `.mp4`, `.mov`, `.webm`, `.gif`, `.png`, or `.jpg` to set a live custom wallpaper behind frosted-glass cards (with a built-in animated Aurora Cyber-Grid fallback).
+If GitEasy warns you and you choose to use it to install it anyway, I am not responsible. If GitEasy fails to flag something on Windows 11 Home, I am deeply sorry, however I do not take any responsibility.
 
-## Building Locally
+If you use **Windows 10/11 Pro**, it will first deeply read the code (like it does on Home), and if it cannot find any clear signs of malware, it will test in **Windows Sandbox**. It will run an assessment and try to find any issues. If there are any signs of malware in Sandbox, it will immediately delete the file/`.zip` from your folders.
 
-### macOS (`GitEasy.app` + `.zip`)
-```bash
-chmod +x scripts/bundle_macos.sh
-./scripts/bundle_macos.sh 1.0.0
-```
+As of right now, there are no future signs of macOS/Macintosh compatibility coming to GitEasy, as they are much more heavily restricted and it will most likely make mistakes.
 
-### Windows (`GitEasy.exe` + `.zip`)
-```powershell
-.\scripts\build_windows.ps1
-```
+When downloading something from someone you do not trust, it is always best to refer to a professional, however GitEasy is a tool to help. GitEasy is made to help with the hardest part of GitHub — the installation.
 
-## Automatic GitHub Releases
+**Property of `averyjames189-code`, please do not copy this. The only real version of GitEasy, only on GitHub.**
 
-Push a version tag (e.g. `git tag v1.0.0 && git push origin v1.0.0`) and `.github/workflows/release.yml` automatically builds and attaches:
-- `GitEasy-v1.0.0-macos-arm64.zip` (Apple Silicon `.app`)
-- `GitEasy-v1.0.0-macos-x86_64.zip` (Intel Mac `.app`)
-- `GitEasy.exe` + `GitEasy-v1.0.0-windows-x86_64.zip`
-- `GitEasy-linux-x86_64.tar.gz`
+---
+
+## Downloads (Windows 11 Home / Windows 10 & 11 Pro)
+
+Grab the latest release from the [Releases](https://github.com/averyjames189-code/GitEasy/releases) page:
+- **`GitEasy-Setup.exe`** — Recommended all-in-one installer
+- **`GitEasy.exe`** — Standalone portable executable
+- **`GitEasy-v0.1-beta-windows-x86_64.zip`** — Full Windows release bundle
