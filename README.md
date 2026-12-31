@@ -22,3 +22,9 @@ Grab the latest release from the [Releases](https://github.com/averyjames189-cod
 - **`GitEasy-Setup.exe`** — Recommended all-in-one installer
 - **`GitEasy.exe`** — Standalone portable executable
 - **`GitEasy-v0.1-beta-windows-x86_64.zip`** — Full Windows release bundle
+
+---
+
+## Disclaimer
+
+GitEasy is provided **"AS IS"** with no warranty or guarantee of malware detection. By using GitEasy, you agree to the full [DISCLAIMER.md](DISCLAIMER.md) and [LICENSE](LICENSE).
