@@ -4,7 +4,6 @@ mod analyzer;
 mod downloader;
 mod history;
 mod installer;
-mod license;
 mod os_check;
 mod quarantine;
 mod sandbox;

@@ -5,7 +5,6 @@ use crate::downloader::{
 };
 use crate::history::{HistoryEntry, HistoryManager};
 use crate::installer::{run_install_steps, InstallEvent};
-use crate::license::{check_and_update_key_status, load_saved_license, KeyStatus};
 use crate::os_check::{detect_current_os, OsInfo};
 use crate::quarantine::{QuarantineEntry, QuarantineManager};
 use crate::sandbox::{
@@ -23,8 +22,6 @@ use std::thread;
 #[derive(PartialEq, Eq, Clone)]
 enum AppScreen {
     UnsupportedOs(String),
-    EnterKey,
-    KeyRevoked(String),
     Idle,
     Skimming(String),
     PromptSafe,
@@ -77,10 +74,7 @@ fn success_glass_card() -> egui::Frame {
 pub struct GitEasyApp {
     screen: AppScreen,
     url_input: String,
-    key_input: String,
     status_line: String,
-
-    key_check_rx: Option<mpsc::Receiver<(String, KeyStatus)>>,
 
     current_target: Option<PathBuf>,
     current_source_url: Option<String>,
@@ -160,28 +154,13 @@ impl GitEasyApp {
             crate::wallpaper::save_config(&wallpaper.config);
         }
 
-        let mut key_check_rx = None;
-        let initial_screen = if !current_os.supported {
+        let initial_screen = if current_os.supported {
+            AppScreen::Idle
+        } else {
             AppScreen::UnsupportedOs(format!(
                 "Detected {}. GitEasy only runs on Windows 11 Home, Windows 10 Pro, or Windows 11 Pro.",
                 current_os.display_name
             ))
-        } else if let Some(saved) = load_saved_license() {
-            if saved.status == KeyStatus::Disabled {
-                AppScreen::KeyRevoked(saved.key)
-            } else {
-                // Re-verify saved key in the background on every launch
-                let (tx, rx) = mpsc::channel();
-                let key_clone = saved.key.clone();
-                thread::spawn(move || {
-                    let st = check_and_update_key_status(&key_clone);
-                    let _ = tx.send((key_clone, st));
-                });
-                key_check_rx = Some(rx);
-                AppScreen::Idle
-            }
-        } else {
-            AppScreen::EnterKey
         };
         let logo_texture = image::load_from_memory(include_bytes!("../assets/icon.png"))
             .ok()
@@ -196,9 +175,7 @@ impl GitEasyApp {
         let mut app = Self {
             screen: initial_screen,
             url_input: String::new(),
-            key_input: String::new(),
             status_line: "Watching your Downloads folder automatically...".into(),
-            key_check_rx,
             current_target: None,
             current_source_url: None,
             current_report: None,
@@ -230,7 +207,7 @@ impl GitEasyApp {
         };
 
         if let Some(path) = initial_target {
-            if app.screen == AppScreen::Idle {
+            if app.current_os.supported {
                 app.start_local_skim(path);
             }
         }
@@ -415,37 +392,7 @@ impl GitEasyApp {
         }
     }
 
-    fn submit_license_key(&mut self) {
-        let key = self.key_input.trim().to_string();
-        if key.is_empty() {
-            return;
-        }
-        let (tx, rx) = mpsc::channel();
-        self.key_check_rx = Some(rx);
-        self.status_line = "Verifying key...".into();
-        thread::spawn(move || {
-            let st = check_and_update_key_status(&key);
-            let _ = tx.send((key, st));
-        });
-    }
-
     fn poll_events(&mut self) {
-        if let Some(rx) = &self.key_check_rx {
-            if let Ok((key, status)) = rx.try_recv() {
-                self.key_check_rx = None;
-                match status {
-                    KeyStatus::Disabled => {
-                        self.screen = AppScreen::KeyRevoked(key);
-                    }
-                    KeyStatus::Valid => {
-                        if self.screen == AppScreen::EnterKey {
-                            self.screen = AppScreen::Idle;
-                        }
-                    }
-                }
-            }
-        }
-
         // Auto-detect new downloads when Idle and immediately skim + show prompt!
         while let Ok(new_dl) = self.downloads_rx.try_recv() {
             if self.screen == AppScreen::Idle {
@@ -683,8 +630,6 @@ impl eframe::App for GitEasyApp {
 
                     match self.screen.clone() {
                         AppScreen::UnsupportedOs(msg) => self.render_unsupported_os(ui, ctx, &msg),
-                        AppScreen::EnterKey => self.render_enter_key(ui),
-                        AppScreen::KeyRevoked(key) => self.render_key_revoked(ui, ctx, &key),
                         AppScreen::Idle => self.render_idle(ui),
                         AppScreen::Skimming(msg) => self.render_skimming(ui, &msg),
                         AppScreen::PromptSafe => self.render_prompt_safe(ui),
@@ -983,100 +928,6 @@ impl eframe::App for GitEasyApp {
 }
 
 impl GitEasyApp {
-    fn render_enter_key(&mut self, ui: &mut egui::Ui) {
-        hero_glass_card().show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                if let Some(logo) = &self.logo_texture {
-                    ui.add(egui::Image::new(logo).fit_to_exact_size(Vec2::new(56.0, 56.0)));
-                    ui.add_space(10.0);
-                }
-                ui.label(
-                    RichText::new("Activate GitEasy")
-                        .size(22.0)
-                        .strong()
-                        .color(Color32::WHITE),
-                );
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new("Enter your GitEasy key to continue. Your key is saved locally and checked automatically on every launch.")
-                        .size(12.5)
-                        .color(Color32::from_rgb(148, 163, 184)),
-                );
-                ui.add_space(16.0);
-                ui.horizontal(|ui| {
-                    let resp = ui.add_sized(
-                        Vec2::new((ui.available_width() - 125.0).max(220.0), 38.0),
-                        egui::TextEdit::singleline(&mut self.key_input)
-                            .text_color(Color32::from_rgb(248, 250, 252))
-                            .hint_text(
-                                RichText::new("Enter your key...")
-                                    .color(Color32::from_rgb(148, 163, 184)),
-                            ),
-                    );
-                    if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                        self.submit_license_key();
-                    }
-                    if ui
-                        .add(
-                            egui::Button::new(
-                                RichText::new("Verify Key").strong().color(Color32::WHITE),
-                            )
-                            .fill(Color32::from_rgb(59, 130, 246))
-                            .min_size(Vec2::new(110.0, 38.0)),
-                        )
-                        .clicked()
-                    {
-                        self.submit_license_key();
-                    }
-                });
-            });
-        });
-    }
-
-    fn render_key_revoked(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, key: &str) {
-        danger_glass_card().show(ui, |ui| {
-            ui.vertical_centered(|ui| {
-                ui.label(
-                    RichText::new("  ⛔ KEY DISABLED (REVOKED)  ")
-                        .background_color(Color32::from_rgb(185, 28, 28))
-                        .color(Color32::WHITE)
-                        .strong()
-                        .size(12.5),
-                );
-                ui.add_space(12.0);
-                ui.label(
-                    RichText::new("This GitEasy key has been revoked and is disabled.")
-                        .size(18.0)
-                        .strong()
-                        .color(Color32::from_rgb(254, 202, 202)),
-                );
-                ui.add_space(6.0);
-                ui.label(
-                    RichText::new(format!("Key: {}  •  Status: disabled", key))
-                        .size(12.0)
-                        .color(Color32::from_rgb(203, 213, 225)),
-                );
-                ui.add_space(18.0);
-                ui.horizontal(|ui| {
-                    if ui
-                        .add(egui::Button::new("Enter Different Key").min_size(Vec2::new(150.0, 38.0)))
-                        .clicked()
-                    {
-                        self.key_input.clear();
-                        self.screen = AppScreen::EnterKey;
-                    }
-                    ui.add_space(8.0);
-                    if ui
-                        .add(egui::Button::new("Close").min_size(Vec2::new(90.0, 38.0)))
-                        .clicked()
-                    {
-                        ctx.send_viewport_cmd(egui::ViewportCommand::Close);
-                    }
-                });
-            });
-        });
-    }
-
     fn render_unsupported_os(&self, ui: &mut egui::Ui, ctx: &egui::Context, msg: &str) {
         danger_glass_card().show(ui, |ui| {
             ui.vertical_centered(|ui| {
